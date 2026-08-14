@@ -8,7 +8,7 @@ Claude Code などのコーディングエージェント向けの Agent Skills 
 
 | Skill | 説明 |
 |---|---|
-| [japanese-writing](skills/japanese-writing) | 日本語の文章から「AIっぽさ」を排除して書く／推敲する。体言止め・極端な短文・動詞の比喩・敬体常体の混在・記号の多用といった生成AI特有の癖を検出して直す。判定は「教科書テスト」（その一文を教科書や査読済み論文に置いて浮かないか）で行い、`scripts/aicheck.py` による機械的なスコアリングを併用する。 |
+| [japanese-writing](skills/japanese-writing) | 日本語の文章から「AIっぽさ」を排除して書く／推敲する。体言止め・極端な短文・動詞の比喩・敬体常体の混在・記号の多用といった生成AI特有の癖を検出して直す。判定は「教科書テスト」（その一文を教科書や査読済み論文に置いて浮かないか）で行い、`scripts/aicheck.py` による機械的なスコアリングと、機械では判定できない項目の自己申告を併用する。 |
 
 ## Installation
 
@@ -57,11 +57,19 @@ cp -r skills/japanese-writing ~/.claude/skills/
 `japanese-writing` の検査スクリプトは単体でも動く（依存なし、Python 3 のみ）:
 
 ```bash
-python3 skills/japanese-writing/scripts/aicheck.py path/to/article.md
-python3 skills/japanese-writing/scripts/aicheck.py article.md --register casual --json
+S=skills/japanese-writing/scripts/aicheck.py
+python3 $S article.md --register standard --selfcheck   # 通常はこれを使う
+python3 $S article.md --register academic               # 論文・技術文書
+python3 $S article.md --register standard --json
+python3 $S article.md --register standard --fail-over 15   # CI用
+python3 $S --diff before.md after.md                    # 推敲で数値・固有名が消えていないかを検査
 ```
 
-`--register` は `academic` / `standard` / `casual` から選ぶ。`--fail-over <score>` で閾値を超えたときに非ゼロ終了するので、CI に組み込める。
+`--register` は `academic` / `standard` / `casual` から選ぶ。既定値はなく、指定は必須である。レジスタによって平均文長の下限も記号の許容量も変わるため、硬さを決めないまま採点しても意味がない。
+
+`--selfcheck` は、機械では判定できない項目（因果が本当に因果か、抽象語を具体に置換できるかなど）について、判断すべき候補を本文から抜き出して未回答の一覧にする。スコアが低くても、この一覧に答えるまで推敲は終わっていない。
+
+`--fail-over <score>` は閾値を超えたときに非ゼロ終了するので、CI に組み込める。ただしスコアが見ているのはハード制約13件のうち12件と手動チェック10項目のうち2項目であり、通過は合格を意味しない。
 
 ## Structure
 
